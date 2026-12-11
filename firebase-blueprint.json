@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Owner-private user profile storing identity, email, active team reference, and workspace mode.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "Display name shown in team operations." },
+        "email": { "type": "string", "format": "email", "description": "Owner-only private email address." },
+        "activeTeamId": { "type": "string", "description": "Currently active team document ID or empty string." },
+        "workspaceMode": { "type": "string", "enum": ["COMMAND", "FIELD"], "description": "Preferred UI workspace mode (Command Center or Field Personnel)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["uid", "displayName", "email", "activeTeamId", "workspaceMode", "createdAt", "updatedAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Operational team workspace coordinating Admin and Employees via a 6-character invite code.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Operational team name." },
+        "inviteCode": { "type": "string", "description": "6-character alphanumeric invite code." },
+        "adminUid": { "type": "string", "description": "UID of the team creator/admin." },
+        "memberUids": { "type": "array", "description": "Bounded list (max 50) of member UIDs for zero-trust access." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["name", "inviteCode", "adminUid", "memberUids", "createdAt", "updatedAt"]
+    },
+    "TeamInvite": {
+      "title": "TeamInvite",
+      "description": "Invite lookup document keyed by 6-character invite code for secure team onboarding without listing teams.",
+      "type": "object",
+      "properties": {
+        "inviteCode": { "type": "string", "description": "Invite code matching document ID." },
+        "teamId": { "type": "string", "description": "Target team document ID." },
+        "teamName": { "type": "string", "description": "Human-readable team name." },
+        "adminUid": { "type": "string", "description": "UID of the admin who created the invite." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["inviteCode", "teamId", "teamName", "adminUid", "createdAt"]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Public roster entry within a team (no PII).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Member UID matching document ID." },
+        "teamId": { "type": "string", "description": "Parent team ID." },
+        "displayName": { "type": "string", "description": "Operational display name." },
+        "roleLabel": { "type": "string", "enum": ["ADMIN", "EMPLOYEE"], "description": "Verified role label within the team." },
+        "callsign": { "type": "string", "description": "Short tactical callsign (e.g. CMD-01, UNIT-02)." },
+        "memberUids": { "type": "array", "description": "Denormalized team member UIDs for rule-aligned list queries." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["uid", "teamId", "displayName", "roleLabel", "callsign", "memberUids", "createdAt", "updatedAt"]
+    },
+    "DeviceTelemetry": {
+      "title": "DeviceTelemetry",
+      "description": "Real-time GPS coordinates, accelerometer motion state, battery, and connectivity status of an employee device.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Device owner UID matching document ID." },
+        "teamId": { "type": "string", "description": "Parent team ID." },
+        "displayName": { "type": "string", "description": "Personnel display name." },
+        "latitude": { "type": "number", "description": "GPS latitude in decimal degrees." },
+        "longitude": { "type": "number", "description": "GPS longitude in decimal degrees." },
+        "accuracyMeters": { "type": "number", "description": "Horizontal GPS accuracy in meters." },
+        "speedKmh": { "type": "number", "description": "Current movement speed in km/h." },
+        "motionState": { "type": "string", "enum": ["STATIONARY", "WALKING", "MOVING_FAST", "OFFLINE"], "description": "Physical motion classification derived from accelerometer and GPS speed." },
+        "accelMagnitude": { "type": "number", "description": "Filtered linear acceleration magnitude in m/s^2." },
+        "batteryPercent": { "type": "integer", "description": "Battery level from 0 to 100." },
+        "charging": { "type": "boolean", "description": "Whether device is currently charging." },
+        "networkType": { "type": "string", "enum": ["WIFI", "CELLULAR", "OFFLINE"], "description": "Active network transport." },
+        "onDuty": { "type": "boolean", "description": "Whether field personnel has active On-Duty telemetry enabled." },
+        "memberUids": { "type": "array", "description": "Denormalized team member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["uid", "teamId", "displayName", "latitude", "longitude", "accuracyMeters", "speedKmh", "motionState", "accelMagnitude", "batteryPercent", "charging", "networkType", "onDuty", "memberUids", "createdAt", "updatedAt"]
+    },
+    "CallingCardAlert": {
+      "title": "CallingCardAlert",
+      "description": "High-priority full-screen calling card alert requiring recipient acknowledgment.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "description": "Parent team ID." },
+        "title": { "type": "string", "description": "Headline displayed on the calling card takeover screen." },
+        "body": { "type": "string", "description": "Detailed operational directive or emergency notice." },
+        "priority": { "type": "string", "enum": ["URGENT", "DIRECTIVE"], "description": "Alert severity level." },
+        "senderUid": { "type": "string", "description": "UID of the sender." },
+        "senderName": { "type": "string", "description": "Display name of the sender." },
+        "targetUid": { "type": "string", "description": "Recipient UID or ALL for team-wide broadcast." },
+        "targetName": { "type": "string", "description": "Recipient display name or Semua Personel." },
+        "acknowledgedBy": { "type": "array", "description": "List of UIDs who have acknowledged the calling card." },
+        "status": { "type": "string", "enum": ["ACTIVE", "RESOLVED"], "description": "Lifecycle status of the alert." },
+        "memberUids": { "type": "array", "description": "Denormalized team member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["teamId", "title", "body", "priority", "senderUid", "senderName", "targetUid", "targetName", "acknowledgedBy", "status", "memberUids", "createdAt", "updatedAt"]
+    },
+    "IntercomSession": {
+      "title": "IntercomSession",
+      "description": "2-way auto-answer voice intercom session between team members.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "description": "Parent team ID." },
+        "callerUid": { "type": "string", "description": "UID initiating the intercom call." },
+        "callerName": { "type": "string", "description": "Display name of the caller." },
+        "calleeUid": { "type": "string", "description": "Target employee UID or ALL for team intercom." },
+        "calleeName": { "type": "string", "description": "Display name of the target." },
+        "status": { "type": "string", "enum": ["ACTIVE", "ENDED"], "description": "Live or ended session status." },
+        "autoAnswer": { "type": "boolean", "description": "Auto-answer flag for immediate hands-free audio activation." },
+        "memberUids": { "type": "array", "description": "Denormalized team member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["teamId", "callerUid", "callerName", "calleeUid", "calleeName", "status", "autoAnswer", "memberUids", "createdAt", "updatedAt"]
+    },
+    "IntercomAudioFrame": {
+      "title": "IntercomAudioFrame",
+      "description": "Compressed 4-bit IMA-ADPCM voice frame transmitted in real time during an active intercom session.",
+      "type": "object",
+      "properties": {
+        "sessionId": { "type": "string", "description": "Parent intercom session ID." },
+        "senderUid": { "type": "string", "description": "UID of the speaker transmitting this frame." },
+        "seq": { "type": "integer", "description": "Monotonically increasing frame sequence number." },
+        "adpcmBase64": { "type": "string", "description": "Base64-encoded 8kHz mono IMA-ADPCM audio payload." },
+        "rmsLevel": { "type": "number", "description": "Normalized voice amplitude 0.0 to 1.0 for live waveform rendering." },
+        "memberUids": { "type": "array", "description": "Denormalized team member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["sessionId", "senderUid", "seq", "adpcmBase64", "rmsLevel", "memberUids", "createdAt"]
+    },
+    "TeamMessage": {
+      "title": "TeamMessage",
+      "description": "Real-time 2-way text message in team broadcast channel or 1-on-1 direct channel.",
+      "type": "object",
+      "properties": {
+        "teamId": { "type": "string", "description": "Parent team ID." },
+        "channelId": { "type": "string", "description": "BROADCAST or deterministic sorted direct pair uidA__uidB." },
+        "senderUid": { "type": "string", "description": "UID of message author." },
+        "senderName": { "type": "string", "description": "Display name of message author." },
+        "senderRole": { "type": "string", "enum": ["ADMIN", "EMPLOYEE"], "description": "Author role badge." },
+        "body": { "type": "string", "description": "Message text content." },
+        "urgent": { "type": "boolean", "description": "Whether message is flagged urgent." },
+        "readBy": { "type": "array", "description": "UIDs who have read this message." },
+        "memberUids": { "type": "array", "description": "Denormalized team member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["teamId", "channelId", "senderUid", "senderName", "senderRole", "body", "urgent", "readBy", "memberUids", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-private user profile document."
+    },
+    "/teamInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/TeamInvite" },
+      "description": "Exact-code invite lookup document for joining teams."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Operational team workspace document."
+    },
+    "/teams/{teamId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Team member roster cards."
+    },
+    "/teams/{teamId}/telemetry/{deviceUid}": {
+      "schema": { "$ref": "#/entities/DeviceTelemetry" },
+      "description": "Live GPS, motion sensor, and device status telemetry per team member."
+    },
+    "/teams/{teamId}/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/CallingCardAlert" },
+      "description": "Instant full-screen calling card alerts."
+    },
+    "/teams/{teamId}/intercom/{sessionId}": {
+      "schema": { "$ref": "#/entities/IntercomSession" },
+      "description": "2-way auto-answer voice intercom sessions."
+    },
+    "/teams/{teamId}/intercom/{sessionId}/frames/{frameId}": {
+      "schema": { "$ref": "#/entities/IntercomAudioFrame" },
+      "description": "Real-time ADPCM audio frames for an active intercom session."
+    },
+    "/teams/{teamId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/TeamMessage" },
+      "description": "2-way team and direct operational messages."
+    }
+  }
+}

@@ -1,0 +1,29 @@
+<resources>
+    <string name="app_name">SiagaOps</string>
+    <string name="tagline_command">Pusat Komando &amp; Telemetri Lapangan Real-Time</string>
+    <string name="sign_in_google">Masuk dengan Google</string>
+    <string name="signing_in">Menghubungkan akun…</string>
+    <string name="tab_monitor">Pantau</string>
+    <string name="tab_alerts">Peringatan</string>
+    <string name="tab_intercom">Intercom</string>
+    <string name="tab_messages">Pesan</string>
+    <string name="role_admin_title">Admin (Pusat Komando)</string>
+    <string name="role_admin_desc">Buat ruang tim baru, dapatkan Kode Tim 6 karakter, pantau radar perangkat &amp; kirim Calling Card.</string>
+    <string name="role_employee_title">Karyawan (Personel Lapangan)</string>
+    <string name="role_employee_desc">Gabung tim dengan Kode Tim, kirim telemetri GPS &amp; gerak otomatis, terima intercom auto-answer.</string>
+    <string name="create_team_action">Buat Pusat Komando</string>
+    <string name="join_team_action">Gabung Tim Operasional</string>
+    <string name="duty_on">SIAGA TUGAS AKTIF</string>
+    <string name="duty_off">MODE SIAGA NONAKTIF</string>
+    <string name="acknowledge_alert">KONFIRMASI DITERIMA</string>
+    <string name="intercom_live_badge">INTERCOM LANGSUNG • AUTO-ANSWER</string>
+    <string name="intercom_end_call">Akhiri Sesi</string>
+    <string name="intercom_mute">Bisukan</string>
+    <string name="intercom_unmute">Aktifkan Mic</string>
+    <string name="intercom_speaker">Speaker</string>
+    <string name="intercom_earpiece">Earpiece</string>
+    <string name="notif_channel_calling_card">Peringatan Layar Penuh (Calling Card)</string>
+    <string name="notif_channel_calling_card_desc">Notifikasi prioritas darurat dan panggilan intercom auto-answer.</string>
+    <string name="notif_channel_duty">Layanan Siaga Telemetri</string>
+    <string name="notif_channel_duty_desc">Menjaga pelacakan GPS dan sensor gerak tetap aktif saat bertugas.</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "SiagaOps",
+  "description": "Aplikasi manajemen informasi dan komando operasional real-time dengan pemantauan gerak perangkat karyawan, notifikasi layar penuh Calling Card, intercom suara 2 arah auto-answer, dan pesan 2 arah.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

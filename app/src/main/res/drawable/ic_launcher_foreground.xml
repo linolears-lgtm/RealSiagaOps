@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer tactical shield silhouette -->
+    <path
+        android:fillColor="#00E5FF"
+        android:pathData="M54,22 L78,31 L78,53 C78,68 67.5,80.5 54,86 C40.5,80.5 30,68 30,53 L30,31 Z" />
+    <!-- Inner dark obsidian core -->
+    <path
+        android:fillColor="#0A1220"
+        android:pathData="M54,28 L72,35 L72,53 C72,64.5 64,74.5 54,79 C44,74.5 36,64.5 36,53 L36,35 Z" />
+    <!-- Radar & intercom wave arcs -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:pathData="M43,53 A11,11 0 0,1 65,53" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#00E5FF"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M47,60 A7,7 0 0,0 61,60" />
+    <!-- Amber beacon center dot -->
+    <path
+        android:fillColor="#FFB300"
+        android:pathData="M54,48 A5,5 0 1,0 54,58 A5,5 0 1,0 54,48 Z" />
+</vector>

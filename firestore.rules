@@ -1,0 +1,507 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVE HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, minLen, maxLen) {
+      return arr is list && arr.size() >= minLen && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function teamDoc(teamId) {
+      return get(/databases/$(database)/documents/teams/$(teamId));
+    }
+
+    function teamExists(teamId) {
+      return exists(/databases/$(database)/documents/teams/$(teamId));
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'activeTeamId', 'workspaceMode', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'displayName', 'email', 'activeTeamId', 'workspaceMode', 'createdAt', 'updatedAt']) &&
+             data.uid == userId &&
+             isStringBounded(data.displayName, 1, 80) &&
+             isStringBounded(data.email, 3, 120) &&
+             isStringBounded(data.activeTeamId, 0, 128) &&
+             data.workspaceMode in ['COMMAND', 'FIELD'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasAll(['name', 'inviteCode', 'adminUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['name', 'inviteCode', 'adminUid', 'memberUids', 'createdAt', 'updatedAt']) &&
+             isStringBounded(data.name, 2, 60) &&
+             isStringBounded(data.inviteCode, 6, 12) &&
+             data.inviteCode.matches('^[A-Z0-9]+$') &&
+             isStringBounded(data.adminUid, 1, 128) &&
+             isBoundedStringList(data.memberUids, 1, 50) &&
+             data.adminUid in data.memberUids &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTeamInvite(data, inviteCode) {
+      return data.keys().hasAll(['inviteCode', 'teamId', 'teamName', 'adminUid', 'createdAt']) &&
+             data.keys().hasOnly(['inviteCode', 'teamId', 'teamName', 'adminUid', 'createdAt']) &&
+             data.inviteCode == inviteCode &&
+             isStringBounded(data.inviteCode, 6, 12) &&
+             data.inviteCode.matches('^[A-Z0-9]+$') &&
+             isValidId(data.teamId) &&
+             isStringBounded(data.teamName, 2, 60) &&
+             isStringBounded(data.adminUid, 1, 128) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTeamMember(data, teamId, memberUid) {
+      return data.keys().hasAll(['uid', 'teamId', 'displayName', 'roleLabel', 'callsign', 'memberUids', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'teamId', 'displayName', 'roleLabel', 'callsign', 'memberUids', 'createdAt', 'updatedAt']) &&
+             data.uid == memberUid &&
+             data.teamId == teamId &&
+             isStringBounded(data.displayName, 1, 80) &&
+             data.roleLabel in ['ADMIN', 'EMPLOYEE'] &&
+             isStringBounded(data.callsign, 1, 24) &&
+             isBoundedStringList(data.memberUids, 1, 50) &&
+             memberUid in data.memberUids &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTelemetry(data, teamId, deviceUid) {
+      return data.keys().hasAll([
+               'uid', 'teamId', 'displayName', 'latitude', 'longitude', 'accuracyMeters',
+               'speedKmh', 'motionState', 'accelMagnitude', 'batteryPercent', 'charging',
+               'networkType', 'onDuty', 'memberUids', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'uid', 'teamId', 'displayName', 'latitude', 'longitude', 'accuracyMeters',
+               'speedKmh', 'motionState', 'accelMagnitude', 'batteryPercent', 'charging',
+               'networkType', 'onDuty', 'memberUids', 'createdAt', 'updatedAt'
+             ]) &&
+             data.uid == deviceUid &&
+             data.teamId == teamId &&
+             isStringBounded(data.displayName, 1, 80) &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0 && data.accuracyMeters <= 100000 &&
+             data.speedKmh is number && data.speedKmh >= 0 && data.speedKmh <= 500 &&
+             data.motionState in ['STATIONARY', 'WALKING', 'MOVING_FAST', 'OFFLINE'] &&
+             data.accelMagnitude is number && data.accelMagnitude >= 0 && data.accelMagnitude <= 100 &&
+             data.batteryPercent is int && data.batteryPercent >= 0 && data.batteryPercent <= 100 &&
+             data.charging is bool &&
+             data.networkType in ['WIFI', 'CELLULAR', 'OFFLINE'] &&
+             data.onDuty is bool &&
+             isBoundedStringList(data.memberUids, 1, 50) &&
+             deviceUid in data.memberUids &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAlert(data, teamId) {
+      return data.keys().hasAll([
+               'teamId', 'title', 'body', 'priority', 'senderUid', 'senderName',
+               'targetUid', 'targetName', 'acknowledgedBy', 'status', 'memberUids',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'teamId', 'title', 'body', 'priority', 'senderUid', 'senderName',
+               'targetUid', 'targetName', 'acknowledgedBy', 'status', 'memberUids',
+               'createdAt', 'updatedAt'
+             ]) &&
+             data.teamId == teamId &&
+             isStringBounded(data.title, 1, 100) &&
+             isStringBounded(data.body, 1, 500) &&
+             data.priority in ['URGENT', 'DIRECTIVE'] &&
+             isStringBounded(data.senderUid, 1, 128) &&
+             isStringBounded(data.senderName, 1, 80) &&
+             isStringBounded(data.targetUid, 1, 128) &&
+             isStringBounded(data.targetName, 1, 80) &&
+             isBoundedStringList(data.acknowledgedBy, 0, 50) &&
+             data.status in ['ACTIVE', 'RESOLVED'] &&
+             isBoundedStringList(data.memberUids, 1, 50) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidIntercom(data, teamId) {
+      return data.keys().hasAll([
+               'teamId', 'callerUid', 'callerName', 'calleeUid', 'calleeName',
+               'status', 'autoAnswer', 'memberUids', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'teamId', 'callerUid', 'callerName', 'calleeUid', 'calleeName',
+               'status', 'autoAnswer', 'memberUids', 'createdAt', 'updatedAt'
+             ]) &&
+             data.teamId == teamId &&
+             isStringBounded(data.callerUid, 1, 128) &&
+             isStringBounded(data.callerName, 1, 80) &&
+             isStringBounded(data.calleeUid, 1, 128) &&
+             isStringBounded(data.calleeName, 1, 80) &&
+             data.status in ['ACTIVE', 'ENDED'] &&
+             data.autoAnswer is bool &&
+             isBoundedStringList(data.memberUids, 1, 50) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAudioFrame(data, sessionId) {
+      return data.keys().hasAll(['sessionId', 'senderUid', 'seq', 'adpcmBase64', 'rmsLevel', 'memberUids', 'createdAt']) &&
+             data.keys().hasOnly(['sessionId', 'senderUid', 'seq', 'adpcmBase64', 'rmsLevel', 'memberUids', 'createdAt']) &&
+             data.sessionId == sessionId &&
+             isStringBounded(data.senderUid, 1, 128) &&
+             data.seq is int && data.seq >= 0 && data.seq <= 1000000 &&
+             isStringBounded(data.adpcmBase64, 1, 16000) &&
+             data.rmsLevel is number && data.rmsLevel >= 0 && data.rmsLevel <= 1 &&
+             isBoundedStringList(data.memberUids, 1, 50) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMessage(data, teamId) {
+      return data.keys().hasAll([
+               'teamId', 'channelId', 'senderUid', 'senderName', 'senderRole',
+               'body', 'urgent', 'readBy', 'memberUids', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'teamId', 'channelId', 'senderUid', 'senderName', 'senderRole',
+               'body', 'urgent', 'readBy', 'memberUids', 'createdAt', 'updatedAt'
+             ]) &&
+             data.teamId == teamId &&
+             isStringBounded(data.channelId, 1, 160) &&
+             isStringBounded(data.senderUid, 1, 128) &&
+             isStringBounded(data.senderName, 1, 80) &&
+             data.senderRole in ['ADMIN', 'EMPLOYEE'] &&
+             isStringBounded(data.body, 1, 1000) &&
+             data.urgent is bool &&
+             isBoundedStringList(data.readBy, 1, 50) &&
+             isBoundedStringList(data.memberUids, 1, 50) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    // --- 1. USERS (Owner-only PII isolation) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().uid == existing().uid &&
+                       incoming().email == existing().email &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeTeamId', 'workspaceMode', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // --- 2. TEAM INVITES (Exact-code get only; no enumeration) ---
+    match /teamInvites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       isValidTeamInvite(incoming(), inviteCode) &&
+                       incoming().adminUid == request.auth.uid &&
+                       teamExists(incoming().teamId) &&
+                       teamDoc(incoming().teamId).data.adminUid == request.auth.uid;
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       existing().adminUid == request.auth.uid;
+    }
+
+    // --- 3. TEAMS ---
+    match /teams/{teamId} {
+      allow get: if isSignedIn() && isValidId(teamId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(teamId) &&
+                       isValidTeam(incoming()) &&
+                       incoming().adminUid == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidId(teamId) &&
+                       isValidTeam(incoming()) &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Admin renames team
+                         (existing().adminUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt'])) ||
+                         // Action 2: Authenticated user joins team via invite code
+                         (!(request.auth.uid in existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])) ||
+                         // Action 3: Non-admin member leaves team
+                         (request.auth.uid in existing().memberUids &&
+                          existing().adminUid != request.auth.uid &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          existing().memberUids.hasAll(incoming().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(teamId) && existing().adminUid == request.auth.uid;
+
+      // --- 4. TEAM MEMBERS ---
+      match /members/{memberUid} {
+        allow get: if isSignedIn() && isValidId(teamId) && isValidId(memberUid) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(memberUid) &&
+                         request.auth.uid == memberUid &&
+                         isValidTeamMember(incoming(), teamId, memberUid) &&
+                         teamExists(teamId) &&
+                         request.auth.uid in teamDoc(teamId).data.memberUids &&
+                         (incoming().roleLabel == 'EMPLOYEE' || teamDoc(teamId).data.adminUid == request.auth.uid);
+
+        allow update: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(memberUid) &&
+                         isValidTeamMember(incoming(), teamId, memberUid) &&
+                         incoming().uid == existing().uid &&
+                         incoming().teamId == existing().teamId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action 1: Member updates own displayName/callsign/memberUids
+                           (request.auth.uid == memberUid &&
+                            incoming().roleLabel == existing().roleLabel &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'callsign', 'memberUids', 'updatedAt'])) ||
+                           // Action 2: Any verified team member syncs canonical memberUids after join/leave
+                           (teamExists(teamId) &&
+                            request.auth.uid in teamDoc(teamId).data.memberUids &&
+                            incoming().memberUids == teamDoc(teamId).data.memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(memberUid) &&
+                         (request.auth.uid == memberUid || (teamExists(teamId) && teamDoc(teamId).data.adminUid == request.auth.uid));
+      }
+
+      // --- 5. DEVICE TELEMETRY ---
+      match /telemetry/{deviceUid} {
+        allow get: if isSignedIn() && isValidId(teamId) && isValidId(deviceUid) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(deviceUid) &&
+                         request.auth.uid == deviceUid &&
+                         isValidTelemetry(incoming(), teamId, deviceUid) &&
+                         teamExists(teamId) &&
+                         request.auth.uid in teamDoc(teamId).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(deviceUid) &&
+                         isValidTelemetry(incoming(), teamId, deviceUid) &&
+                         incoming().uid == existing().uid &&
+                         incoming().teamId == existing().teamId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action 1: Device owner publishes fresh GPS/motion/battery telemetry
+                           (request.auth.uid == deviceUid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'displayName', 'latitude', 'longitude', 'accuracyMeters', 'speedKmh',
+                              'motionState', 'accelMagnitude', 'batteryPercent', 'charging',
+                              'networkType', 'onDuty', 'memberUids', 'updatedAt'
+                            ])) ||
+                           // Action 2: Verified team member syncs canonical memberUids after join/leave
+                           (teamExists(teamId) &&
+                            request.auth.uid in teamDoc(teamId).data.memberUids &&
+                            incoming().memberUids == teamDoc(teamId).data.memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(teamId) && isValidId(deviceUid) && request.auth.uid == deviceUid;
+      }
+
+      // --- 6. CALLING CARD ALERTS ---
+      match /alerts/{alertId} {
+        allow get: if isSignedIn() && isValidId(teamId) && isValidId(alertId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(alertId) &&
+                         isValidAlert(incoming(), teamId) &&
+                         incoming().senderUid == request.auth.uid &&
+                         incoming().status == 'ACTIVE' &&
+                         incoming().acknowledgedBy.size() == 0 &&
+                         request.auth.uid in incoming().memberUids &&
+                         teamExists(teamId) &&
+                         request.auth.uid in teamDoc(teamId).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(alertId) &&
+                         isValidAlert(incoming(), teamId) &&
+                         incoming().teamId == existing().teamId &&
+                         incoming().senderUid == existing().senderUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status == 'ACTIVE' && (
+                           // Action 1: Targeted team member acknowledges calling card
+                           (request.auth.uid in existing().memberUids &&
+                            (existing().targetUid == 'ALL' || existing().targetUid == request.auth.uid) &&
+                            request.auth.uid in incoming().acknowledgedBy &&
+                            incoming().acknowledgedBy.hasAll(existing().acknowledgedBy) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['acknowledgedBy', 'status', 'updatedAt'])) ||
+                           // Action 2: Sender or team admin marks alert resolved
+                           ((existing().senderUid == request.auth.uid || (teamExists(teamId) && teamDoc(teamId).data.adminUid == request.auth.uid)) &&
+                            incoming().status == 'RESOLVED' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(alertId) &&
+                         (existing().senderUid == request.auth.uid || (teamExists(teamId) && teamDoc(teamId).data.adminUid == request.auth.uid));
+      }
+
+      // --- 7. 2-WAY AUTO-ANSWER INTERCOM SESSIONS ---
+      match /intercom/{sessionId} {
+        allow get: if isSignedIn() && isValidId(teamId) && isValidId(sessionId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(sessionId) &&
+                         isValidIntercom(incoming(), teamId) &&
+                         incoming().callerUid == request.auth.uid &&
+                         incoming().status == 'ACTIVE' &&
+                         request.auth.uid in incoming().memberUids &&
+                         teamExists(teamId) &&
+                         request.auth.uid in teamDoc(teamId).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(sessionId) &&
+                         isValidIntercom(incoming(), teamId) &&
+                         incoming().teamId == existing().teamId &&
+                         incoming().callerUid == existing().callerUid &&
+                         incoming().calleeUid == existing().calleeUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status == 'ACTIVE' && (
+                           // Action 1: Caller, callee, or broadcast participant ends session (terminal lock)
+                           (request.auth.uid in existing().memberUids &&
+                            (request.auth.uid == existing().callerUid || request.auth.uid == existing().calleeUid || existing().calleeUid == 'ALL') &&
+                            incoming().status == 'ENDED' &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(sessionId) &&
+                         (existing().callerUid == request.auth.uid || (teamExists(teamId) && teamDoc(teamId).data.adminUid == request.auth.uid));
+
+        // --- 8. INTERCOM AUDIO FRAMES ---
+        match /frames/{frameId} {
+          allow get: if isSignedIn() && isValidId(teamId) && isValidId(sessionId) && isValidId(frameId) && request.auth.uid in existing().memberUids;
+          allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+          allow create: if isSignedIn() &&
+                           isValidId(teamId) &&
+                           isValidId(sessionId) &&
+                           isValidId(frameId) &&
+                           isValidAudioFrame(incoming(), sessionId) &&
+                           incoming().senderUid == request.auth.uid &&
+                           request.auth.uid in incoming().memberUids &&
+                           exists(/databases/$(database)/documents/teams/$(teamId)/intercom/$(sessionId)) &&
+                           get(/databases/$(database)/documents/teams/$(teamId)/intercom/$(sessionId)).data.status == 'ACTIVE' &&
+                           request.auth.uid in get(/databases/$(database)/documents/teams/$(teamId)/intercom/$(sessionId)).data.memberUids;
+
+          allow update: if false;
+
+          allow delete: if isSignedIn() &&
+                           isValidId(teamId) &&
+                           isValidId(sessionId) &&
+                           isValidId(frameId) &&
+                           request.auth.uid in existing().memberUids;
+        }
+      }
+
+      // --- 9. 2-WAY TEAM & DIRECT MESSAGES ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(teamId) && isValidId(messageId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming(), teamId) &&
+                         incoming().senderUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         request.auth.uid in incoming().readBy &&
+                         teamExists(teamId) &&
+                         request.auth.uid in teamDoc(teamId).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(messageId) &&
+                         isValidMessage(incoming(), teamId) &&
+                         incoming().teamId == existing().teamId &&
+                         incoming().channelId == existing().channelId &&
+                         incoming().senderUid == existing().senderUid &&
+                         incoming().body == existing().body &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action 1: Team member marks message as read
+                           (request.auth.uid in existing().memberUids &&
+                            request.auth.uid in incoming().readBy &&
+                            incoming().readBy.hasAll(existing().readBy) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['readBy', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(teamId) &&
+                         isValidId(messageId) &&
+                         (existing().senderUid == request.auth.uid || (teamExists(teamId) && teamDoc(teamId).data.adminUid == request.auth.uid));
+      }
+    }
+  }
+}
